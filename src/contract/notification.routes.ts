@@ -7,6 +7,7 @@ import {
 } from '@/notifications.errors.js'
 
 import type { NotificationAlertSource } from '@/alert/alert.define.js'
+import type { NotificationExample } from '@/contract/notification.examples.js'
 import {
 	idEnumOf,
 	NotificationAlertPageSchema,
@@ -78,6 +79,12 @@ export type NotificationAudienceRoutesOptions<
 	version?: number
 	/** Where the organization comes from — see {@link NotificationOrganizationSource}. Unset, none. */
 	organization?: NotificationOrganizationSource
+	/**
+	 * What the audience's reads show in the Design, over what the field
+	 * examples give: `{ notification: { topic, category, payload } }`. A payload
+	 * the topic refuses, or variables the alert refuses, fails the contract.
+	 */
+	example?: NotificationExample
 }
 
 /** The routes per audience, as `notificationRoutes` and `NotificationRoutesModule` take them. */
@@ -522,6 +529,8 @@ export function notificationOrganizationOf(
 /** One audience's routes, checked. */
 export type NotificationAudiencePlan = {
 	audience: string
+	/** What its reads show in the Design. */
+	example: NotificationExample | null
 	/** Where the organization comes from; `null`, none. */
 	organization: NotificationOrganizationSource | null
 	/** The permission of each route served. */
@@ -627,6 +636,7 @@ export function planNotificationRoutes<Permission extends string = string>(
 
 		return {
 			audience,
+			example: settings.example ?? null,
 			organization,
 			permissions: permissions as NotificationRoutePermissions,
 			routes: withVocabulary(

@@ -4,6 +4,10 @@ import {
 } from '@turystack/nestjs-server/contract'
 
 import {
+	checkExamples,
+	withExamples,
+} from '@/contract/notification.examples.js'
+import {
 	contractPathOf,
 	NOTIFICATION_ROUTES,
 	type NotificationAudiencePlan,
@@ -83,8 +87,9 @@ function routeOf(
  *   `POST notification-push-devices/{push_device_id}:revoke`;
  * - `listNotificationAlerts` — `GET notification-alerts` (paged).
  *
- * Mocks, all derived from the route's `kind`: `default` built from the
- * field examples, `denied` (403), on the list `empty`, and one per
+ * Mocks, derived from the route's `kind`: `default` built from the field
+ * examples — with `topics`, the preferences show every category of the
+ * audience, and its `example` names the notification and the alert —, `denied` (403), on the list `empty`, and one per
  * declared error (`notification_not_found`…).
  *
  * @throws as `planNotificationRoutes` does.
@@ -92,7 +97,13 @@ function routeOf(
 export function notificationRoutes<Permission extends string = string>(
 	options: NotificationRoutesOptions<Permission>,
 ): ContractRoute[] {
+	checkExamples(options)
+
 	return planNotificationRoutes(options).flatMap((plan) =>
-		plan.routes.map((route) => routeOf(plan, route)),
+		withExamples(
+			plan.routes.map((route) => routeOf(plan, route)),
+			plan,
+			options.topics,
+		),
 	)
 }

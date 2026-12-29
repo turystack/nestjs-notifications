@@ -10,7 +10,7 @@ One lib for everything that tells a person something: the in-app inbox, e-mail (
 | `/push` | `ApnsPushSender` (HTTP/2, token authentication), `FcmPushSender` (HTTP v1, a service account), `PlatformPushSender`, `createPushSender`, `PushProviderError` |
 | `/realtime` | `AppSyncRealtimePublisher` (HTTP publish signed with IAM), `createRealtimeAuthorizer` (the WebSocket's Lambda authorizer), `createRealtimeAuthorizerHandler` (the same, over `nestjs-access`'s session and permissions), `RealtimeService`, the channel helpers |
 | `/postgresql` | `notificationTables`, the four PostgreSQL stores, the alert query runner, `NotificationsPostgresqlModule` |
-| `/contract` | `notificationRoutes` (inbox, preferences, push devices, alerts per audience) and their wire schemas |
+| `/contract` | `defineNotifications`, `notificationRoutes` (inbox, preferences, push devices, alerts per audience), `notificationDocument` and the wire schemas |
 | `/routes` | `NotificationRoutesModule`: the controllers of those routes |
 | `/testing` | `createNotificationsTestingModule` and the in-memory store or outbox of every channel |
 | `/architecture` | topics, e-mail and WhatsApp templates, alerts for the architecture document |
@@ -422,6 +422,56 @@ NotificationRoutesModule.register({ audiences })
 - **Preference errors.** A pair that is no switch of the audience's catalog — no topic of the app offers it, or only a mandatory one (listed in `always`) — answers 400 `notifications.preference_invalid`.
 - **Signed out, no push.** A device keeps the session it was registered in (`session_id` of the access token). When a session ends — sign-out, password change, revoked elsewhere — call `NotificationPushDeviceService.revokeBySession({ session_id, user_id })`: its devices stop receiving. A phone that signed in again since then is already in the new session, so it is left alone.
 - **Services.** The handlers call `NotificationInboxService`, `NotificationPreferenceService`, `NotificationPushDeviceService` and `NotificationAlertService`, which are global next to `NotificationService` and usable from the app's own routes.
+
+### One declaration: `defineNotifications`
+
+`defineNotifications` writes the options above from what the project decides: the domains that notify and what each app serves. The keys follow from the app's namespace, so none is written by hand, and one missing in `permissions` does not compile.
+
+```ts
+export const notifications = defineNotifications({
+  audiences: {
+    backoffice: ['inbox'],
+    console: { organization: 'session', serves: ['inbox', 'preferences', 'alerts'] },
+    management: { like: 'console', push: true },
+    member: { namespace: 'customer', organization: 'query', serves: ['inbox', 'push'] },
+  },
+  domains: [iamNotifications, billingNotifications], // { topics, alertSources }
+  permissions: PERMISSION_KEYS,
+})
+```
+
+| `serves` | Keys, after `<namespace>:` |
+|---|---|
+| `inbox` | `notification.read`, `notification.update` |
+| `preferences` | `notification_preference.read`, `notification_preference.update` |
+| `alerts` | `notification_alert.read` |
+| `push` | `notification_push_device.register`, `notification_push_device.revoke` |
+
+- `namespace` defaults to the audience's own name; `topicAudience` too. `like` takes the keys, the topics and the organization of another audience.
+- The result goes to `notificationRoutes`, `NotificationRoutesModule.register` and, by its `topics` and `alertSources`, to `forRoot`.
+- The workers serve no route: `joinNotificationDomains(domains)` gives them the same `topics` and `alertSources`.
+- `notifications.inboxOf('management')` is the `{ audience, topics }` the app's inbox shows, for a count made outside the routes.
+- `example` is what an audience's reads show in the Design (`{ notification, alert }`); a payload its topic refuses fails the boot. The preferences show every category on their own.
+
+### What the document says beyond the routes: `notificationDocument`
+
+```ts
+defineContract({
+  document: notificationDocument(notifications, {
+    audiences: ['member'],
+    realtime: {
+      channels: { conversation: CONVERSATION },
+      events: [{ channel: CONVERSATION, schema: messageCreated }],
+    },
+  }),
+  routes: notificationRoutes(notifications),
+  title: 'Acme',
+})
+```
+
+- `x-notices` lists, per topic and per alert the app shows, the keys it carries and the ones never missing. `payload` and `variables` stay open objects, so an older app still reads a new topic.
+- `x-realtime` lists each event the app hears, its channel and its keys, beside one `RealtimeEvent` model that reads them all. `notification.created` is there already.
+- `audiences` defaults to every one. `defineContract`'s `document` takes a function, so a project composes it with its own.
 
 ### Filters
 

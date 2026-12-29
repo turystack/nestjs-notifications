@@ -6,6 +6,21 @@
  */
 export { notificationRoutes } from '@/contract/notification.contract.js'
 export {
+	defineNotifications,
+	type NotificationAudienceDefinition,
+	type NotificationAudienceLike,
+	type NotificationFeature,
+	type NotificationInbox,
+	type Notifications,
+	notificationInboxOf,
+} from '@/contract/notification.define.js'
+export {
+	type NotificationDocumentOptions,
+	type NotificationRealtimeEventDefinition,
+	notificationDocument,
+} from '@/contract/notification.document.js'
+export type { NotificationExample } from '@/contract/notification.examples.js'
+export {
 	NOTIFICATION_ROUTES,
 	type NotificationAudiencePlan,
 	type NotificationAudienceRoutesOptions,
@@ -50,3 +65,7 @@ export {
 	type NotificationScopeQuery,
 	NotificationScopeQuerySchema,
 } from '@/contract/notification.schemas.js'
+export {
+	joinNotificationDomains,
+	type NotificationDomain,
+} from '@/topic/notification-domains.js'

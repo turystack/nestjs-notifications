@@ -190,6 +190,10 @@ export type {
 	NotificationRecipientsPort,
 } from '@/recipients/recipients.types.js'
 export {
+	joinNotificationDomains,
+	type NotificationDomain,
+} from '@/topic/notification-domains.js'
+export {
 	assertTopicCategories,
 	assertTopicPermissions,
 	type NotificationCategoriesByAudience,

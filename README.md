@@ -116,7 +116,7 @@ It replaces `@turystack/nestjs-messaging` and `@turystack/nestjs-email`.
 | `/push` | `ApnsPushSender`, `FcmPushSender`, `PlatformPushSender`, `createPushSender` |
 | `/realtime` | `AppSyncRealtimePublisher`, `createRealtimeAuthorizer`, `createRealtimeAuthorizerHandler`, `RealtimeService`, the channel helpers |
 | `/postgresql` | `notificationTables`, the PostgreSQL stores and alert query runner, `NotificationsPostgresqlModule` (PostgreSQL 15+) |
-| `/contract` | `notificationRoutes` and the routes' schemas |
+| `/contract` | `defineNotifications` (the domains and what each app serves, in one declaration), `notificationRoutes`, `notificationDocument` and the routes' schemas |
 | `/routes` | `NotificationRoutesModule` |
 | `/testing` | `createNotificationsTestingModule` and the in-memory store or outbox of every channel |
 | `/architecture` | topics, templates and alerts for the architecture document |
