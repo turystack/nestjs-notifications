@@ -489,6 +489,24 @@ The list and the counts take the same filters, and the counts' `total` and `unre
 - **Cost.** No index serves it: PostgreSQL reads the payloads of that person's rows, found by the `user_id` index.
 - **From the app's own routes**, `NotificationInboxService.list` and `.counts` take the same filters: `category` and `search` as the schemas parse them, `created_at` as `resolveDateRange(range, { now, timeZone })` answers it. There, `category` is the one the row was recorded with.
 
+### The badges of several organizations
+
+A person who belongs to several organizations sees a badge on each. `countsMany` answers them all in one statement, so never call `counts` once per organization:
+
+```ts
+const badges = await this.notificationInboxService.countsMany({
+  audience: 'console',
+  organization_ids: organizations.map((organization) => organization.organization_id),
+  user_id: profile.user_id,
+})
+// [{ organization_id: 'org_1', total: 5, unread: 2 }, { organization_id: 'org_2', total: 0, unread: 0 }]
+```
+
+- Each badge is the one `counts` answers for that organization: same audience, topics and [filters](#filters).
+- One per organization asked for, in that order, zero for the one with no notification. An id asked twice comes once; no id, no statement.
+- As in `counts`, the rows of no organization (a sign-in, a password change) count in every organization. Do not add the badges up.
+- The ids are the caller's: pass only the organizations the person belongs to.
+
 ## Alerts
 
 An alert is what is open for someone to do **right now** — an invoice past due, a document about to expire. It is **always calculated, never stored**: no table, no row, no "opened"/"resolved" event, no cache. Paying the invoice makes the next read stop answering it. A fact that happened once is a topic; a condition that holds while it lasts is an alert.

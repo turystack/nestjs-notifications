@@ -137,6 +137,22 @@ export type NotificationInboxCounts = {
 	unread: number
 }
 
+/**
+ * The badges of several organizations at once: what `counts` takes, with the
+ * organizations in the place of the one.
+ */
+export type NotificationInboxCountsManyInput = Omit<
+	NotificationInboxCountsInput,
+	'organization_id'
+> & {
+	organization_ids: readonly string[]
+}
+
+/** The badge of one organization, as `counts` answers it. */
+export type NotificationInboxOrganizationCounts = NotificationInboxCounts & {
+	organization_id: string
+}
+
 /** One row of a person's inbox, as a route acts on it. */
 export type NotificationInboxTarget = {
 	/** The instant of the change. */
@@ -176,6 +192,15 @@ export interface NotificationInboxStore {
 	list(input: NotificationInboxListInput): Promise<NotificationInboxPage>
 	/** The person's badge. */
 	counts(input: NotificationInboxCountsInput): Promise<NotificationInboxCounts>
+	/**
+	 * The person's badge in each organization, in one read: what `counts`
+	 * answers for each, in the order asked for, an id asked twice once. One
+	 * with no row counts zero. The rows of no organization count in every
+	 * one, so the badges do not add up to a total.
+	 */
+	countsMany(
+		input: NotificationInboxCountsManyInput,
+	): Promise<NotificationInboxOrganizationCounts[]>
 	/** Marks one row read; `undefined` when the person has no such row. */
 	markRead(
 		input: NotificationInboxTarget,

@@ -28,6 +28,8 @@ export type NotificationWhere = (
 export type NotificationRow = Record<string, unknown>
 
 export type NotificationRepository = {
+	/** The table, its columns by name. */
+	readonly table: Record<string, unknown>
 	count(options: { where: NotificationWhere }): Promise<number>
 	findFirst(options: { where: NotificationWhere }): Promise<unknown>
 	findMany(options: {
@@ -39,6 +41,12 @@ export type NotificationRepository = {
 		) => unknown[]
 		where: NotificationWhere
 	}): Promise<unknown[]>
+	/** A select on the table, the test rows left out as in every read. */
+	query(fields: (columns: Record<string, unknown>) => NotificationRow): {
+		where(condition: unknown): {
+			groupBy(column: unknown): Promise<NotificationRow[]>
+		}
+	}
 	updateMany(options: {
 		data: NotificationRow
 		where: NotificationWhere

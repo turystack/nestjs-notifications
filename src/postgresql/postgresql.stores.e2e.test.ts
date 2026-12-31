@@ -17,6 +17,7 @@ import {
 } from '@/notifications.constants.js'
 
 import type { NotificationDeliveryStore } from '@/delivery/delivery.store.js'
+import { inboxCountsManyCases } from '@/inbox/inbox.counts-many.fixture.js'
 import {
 	inboxFilterCases,
 	inboxSearchCases,
@@ -380,6 +381,68 @@ describe('the scope of a switch, on a real server', () => {
 		first.get<NotificationPreferenceStore>(NOTIFICATION_PREFERENCE_STORE),
 		second.get<NotificationPreferenceStore>(NOTIFICATION_PREFERENCE_STORE),
 	])
+})
+
+describe('the badges of several organizations, on a real server', () => {
+	const store = () =>
+		first.get<NotificationInboxStore>(NOTIFICATION_INBOX_STORE)
+
+	inboxCountsManyCases(store)
+
+	it('searches the payload, and leaves the rows of a test out', async () => {
+		for (const [key, gear] of [
+			[
+				'k1',
+				'João’s bike',
+			],
+			[
+				'k2',
+				'Board',
+			],
+			[
+				'k3',
+				'João’s board',
+			],
+		] as const) {
+			await store().record({
+				actor_user_id: null,
+				audience: null,
+				category: 'custody',
+				key,
+				organization_id: 'org_1',
+				payload: {
+					gear_name: gear,
+				},
+				recorded_at: now,
+				topic: 'custody.stay_received',
+				user_id: 'usr_ana',
+				workspace_id: null,
+			})
+		}
+
+		await database.execute(
+			"update notification set is_test = true where key = 'k3'",
+		)
+
+		expect(
+			await store().countsMany({
+				organization_ids: [
+					'org_1',
+				],
+				search: {
+					mode: 'contains',
+					term: 'joao',
+				},
+				user_id: 'usr_ana',
+			}),
+		).toEqual([
+			{
+				organization_id: 'org_1',
+				total: 1,
+				unread: 1,
+			},
+		])
+	})
 })
 
 describe('the filters of the inbox, on a real server', () => {

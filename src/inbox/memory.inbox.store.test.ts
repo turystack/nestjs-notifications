@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { inboxCountsManyCases } from '@/inbox/inbox.counts-many.fixture.js'
 import {
 	inboxFilterCases,
 	inboxSearchCases,
@@ -340,6 +341,16 @@ describe('MemoryNotificationInboxStore — the organization', () => {
 			store.records.find((record) => record.key === 'k2')?.read_at,
 		).toBeNull()
 	})
+})
+
+describe('MemoryNotificationInboxStore — the badges of several organizations', () => {
+	let store: MemoryNotificationInboxStore
+
+	beforeEach(() => {
+		store = new MemoryNotificationInboxStore()
+	})
+
+	inboxCountsManyCases(() => store)
 })
 
 describe('MemoryNotificationInboxStore — the filters', () => {

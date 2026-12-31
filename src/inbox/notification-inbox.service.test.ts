@@ -66,6 +66,32 @@ describe('NotificationInboxService', () => {
 		})
 	})
 
+	it('answers the badge of each organization asked for', async () => {
+		const { inbox } = await withRows()
+
+		expect(
+			await inbox.countsMany({
+				audience: 'member',
+				organization_ids: [
+					'org_1',
+					'org_2',
+				],
+				user_id: 'usr_ana',
+			}),
+		).toEqual([
+			{
+				organization_id: 'org_1',
+				total: 2,
+				unread: 2,
+			},
+			{
+				organization_id: 'org_2',
+				total: 2,
+				unread: 2,
+			},
+		])
+	})
+
 	it('reads, unreads, dismisses and brings back a row at the module’s clock', async () => {
 		const { inbox, notifications } = await withRows()
 		const [first] = notifications.stores.inbox.records

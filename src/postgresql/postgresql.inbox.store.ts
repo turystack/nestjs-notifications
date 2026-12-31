@@ -1,15 +1,34 @@
 import { Injectable } from '@nestjs/common'
 import { generateId, InjectRepository } from '@turystack/nestjs-database'
 import { searchCondition } from '@turystack/nestjs-database/postgresql'
+import {
+	and,
+	count,
+	desc,
+	eq,
+	gt,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	lte,
+	notInArray,
+	or,
+	type SQL,
+	sql,
+} from 'drizzle-orm'
 
 import { PAYLOAD_ID_PATTERN } from '@/inbox/inbox.filter.js'
 import type {
 	NotificationInboxCategories,
 	NotificationInboxCounts,
 	NotificationInboxCountsInput,
+	NotificationInboxCountsManyInput,
 	NotificationInboxFilter,
 	NotificationInboxInstants,
 	NotificationInboxListInput,
+	NotificationInboxOrganizationCounts,
 	NotificationInboxPage,
 	NotificationInboxRecord,
 	NotificationInboxRecordInput,
@@ -30,6 +49,23 @@ import {
 	optionalInstantOf,
 	textOf,
 } from '@/postgresql/postgresql.repository.js'
+
+/** The operators of a `where`, for the select that takes no callback. */
+const OPERATORS = {
+	and,
+	desc,
+	eq,
+	gt,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	lte,
+	notInArray,
+	or,
+	sql,
+} as unknown as NotificationOperators
 
 /** A row of `notification`, as the port hands it out. */
 function recordOf(row: unknown): NotificationInboxRecord {
@@ -262,6 +298,69 @@ export class PostgresqlNotificationInboxStore
 			total,
 			unread,
 		}
+	}
+
+	/**
+	 * One `GROUP BY` over the organizations and the rows of none, whose group
+	 * is added to each — they are in the scope of every organization.
+	 */
+	async countsMany(
+		input: NotificationInboxCountsManyInput,
+	): Promise<NotificationInboxOrganizationCounts[]> {
+		const organizationIds = [
+			...new Set(input.organization_ids),
+		]
+
+		if (organizationIds.length === 0) {
+			return []
+		}
+
+		const { table } = this.notificationRepository
+		const groups = await this.notificationRepository
+			.query((columns) => ({
+				organization_id: columns.organization_id,
+				total: count(),
+				unread: sql`count(*) filter (where ${columns.read_at} is null)`.mapWith(
+					Number,
+				),
+			}))
+			.where(
+				and(
+					this._scope(input)(table, OPERATORS) as SQL,
+					this._filter(input)(table, OPERATORS) as SQL,
+					this._shelf(input)(table, OPERATORS) as SQL,
+					OPERATORS.or(
+						OPERATORS.isNull(table.organization_id),
+						OPERATORS.inArray(table.organization_id, organizationIds),
+					) as SQL,
+				),
+			)
+			.groupBy(table.organization_id)
+		const byOrganization = new Map(
+			groups.map((group) => [
+				textOf(group.organization_id),
+				group,
+			]),
+		)
+		const countsOf = (organizationId: string | null) => {
+			const group = byOrganization.get(organizationId)
+
+			return {
+				total: Number(group?.total ?? 0),
+				unread: Number(group?.unread ?? 0),
+			}
+		}
+		const shared = countsOf(null)
+
+		return organizationIds.map((organization_id) => {
+			const own = countsOf(organization_id)
+
+			return {
+				organization_id,
+				total: own.total + shared.total,
+				unread: own.unread + shared.unread,
+			}
+		})
 	}
 
 	async markRead(

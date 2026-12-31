@@ -153,6 +153,10 @@ export function memoryRepository(options: {
 					...row,
 				}))
 		},
+		query: () => {
+			throw new Error('a grouped select runs only on a real server')
+		},
+		table: fields,
 		updateMany: async ({ data, where }) => {
 			const changed = matching(where)
 

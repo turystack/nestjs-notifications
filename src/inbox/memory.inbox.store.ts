@@ -2,7 +2,9 @@ import { matchesFilter } from '@/inbox/inbox.filter.js'
 import type {
 	NotificationInboxCounts,
 	NotificationInboxCountsInput,
+	NotificationInboxCountsManyInput,
 	NotificationInboxListInput,
+	NotificationInboxOrganizationCounts,
 	NotificationInboxPage,
 	NotificationInboxRecord,
 	NotificationInboxRecordInput,
@@ -126,6 +128,25 @@ export class MemoryNotificationInboxStore implements NotificationInboxStore {
 			total: visible.length,
 			unread: visible.filter((record) => record.read_at === null).length,
 		}
+	}
+
+	async countsMany({
+		organization_ids,
+		...input
+	}: NotificationInboxCountsManyInput): Promise<
+		NotificationInboxOrganizationCounts[]
+	> {
+		return Promise.all(
+			[
+				...new Set(organization_ids),
+			].map(async (organization_id) => ({
+				organization_id,
+				...(await this.counts({
+					...input,
+					organization_id,
+				})),
+			})),
+		)
 	}
 
 	async markRead(

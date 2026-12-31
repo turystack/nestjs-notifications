@@ -7,7 +7,9 @@ import type { NotificationsRuntime } from '@/notifications.runtime.js'
 import type {
 	NotificationInboxCounts,
 	NotificationInboxCountsInput,
+	NotificationInboxCountsManyInput,
 	NotificationInboxListInput,
+	NotificationInboxOrganizationCounts,
 	NotificationInboxPage,
 	NotificationInboxRecord,
 	NotificationInboxScope,
@@ -42,6 +44,17 @@ export class NotificationInboxService {
 		input: NotificationInboxCountsInput,
 	): Promise<NotificationInboxCounts> {
 		return this._runtime.stores().inbox.counts(input)
+	}
+
+	/**
+	 * The badge of each organization in one read, zero included — for a list of
+	 * a person's organizations. Each counts the rows of no organization too, as
+	 * `counts` does.
+	 */
+	countsMany(
+		input: NotificationInboxCountsManyInput,
+	): Promise<NotificationInboxOrganizationCounts[]> {
+		return this._runtime.stores().inbox.countsMany(input)
 	}
 
 	/** @throws {NotificationNotFoundError} */

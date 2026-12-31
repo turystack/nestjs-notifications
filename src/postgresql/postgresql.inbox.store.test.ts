@@ -1,11 +1,21 @@
 import 'reflect-metadata'
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import {
+	createSchemaBuilder,
+	materializeSchema,
+} from '@turystack/nestjs-database/postgresql'
+import { getTableColumns } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { inboxFilterCases } from '@/inbox/inbox.filter.fixture.js'
-import { NOTIFICATION_TABLE } from '@/postgresql/notification.tables.js'
+import {
+	NOTIFICATION_TABLE,
+	notificationTables,
+} from '@/postgresql/notification.tables.js'
 import { memoryRepository } from '@/postgresql/postgresql.fixture.js'
 import { PostgresqlNotificationInboxStore } from '@/postgresql/postgresql.inbox.store.js'
+import type { NotificationRepository } from '@/postgresql/postgresql.repository.js'
 
 /**
  * The store's logic over a repository that interprets its `where`
@@ -393,6 +403,87 @@ describe('PostgresqlNotificationInboxStore', () => {
 			actor_user_id: 'usr_bia',
 			organization_id: 'org_1',
 		})
+	})
+})
+
+describe('PostgresqlNotificationInboxStore.countsMany', () => {
+	const { notification } = materializeSchema(
+		notificationTables(createSchemaBuilder()),
+	)
+
+	/** The store over a driver that answers `rows` and keeps each statement. */
+	function over(rows: unknown[][]) {
+		const send = vi.fn(async (_statement: unknown, _values: unknown[]) => ({
+			rows,
+		}))
+		const database = drizzle({
+			query: send,
+		} as never)
+
+		return {
+			send,
+			store: new PostgresqlNotificationInboxStore({
+				query: (fields: (columns: unknown) => never) =>
+					database
+						.select(fields(getTableColumns(notification)))
+						.from(notification),
+				table: notification,
+			} as unknown as NotificationRepository),
+		}
+	}
+
+	it('reads every organization in one statement, zero where there is no row', async () => {
+		const { send, store } = over([
+			[
+				'org_1',
+				'3',
+				'1',
+			],
+			[
+				null,
+				'2',
+				'2',
+			],
+		])
+
+		expect(
+			await store.countsMany({
+				organization_ids: [
+					'org_2',
+					'org_1',
+				],
+				user_id: 'usr_ana',
+			}),
+		).toEqual([
+			{
+				organization_id: 'org_2',
+				total: 2,
+				unread: 2,
+			},
+			{
+				organization_id: 'org_1',
+				total: 5,
+				unread: 3,
+			},
+		])
+		expect(send).toHaveBeenCalledTimes(1)
+		expect(send.mock.calls[0]?.[0]).toMatchObject({
+			text: expect.stringMatching(
+				/group by "notification"\."organization_id"$/,
+			),
+		})
+	})
+
+	it('sends nothing for no organization', async () => {
+		const { send, store } = over([])
+
+		expect(
+			await store.countsMany({
+				organization_ids: [],
+				user_id: 'usr_ana',
+			}),
+		).toEqual([])
+		expect(send).not.toHaveBeenCalled()
 	})
 })
 
