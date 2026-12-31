@@ -3,7 +3,7 @@
 	"name": "@turystack/nestjs-notifications",
 	"description": "Notifications for NestJS: typed topics sent with one call and fanned out by a worker to the in-app inbox, e-mail (react-email, SES or SMTP), WhatsApp (Meta Cloud API), push (APNs, FCM) and realtime (AppSync Events), with per-person preferences, idempotent deliveries, PostgreSQL stores and the routes of the inbox — published through nestjs-events, translated through nestjs-i18n.",
 	"private": false,
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"type": "module",
 	"packageManager": "pnpm@10.12.3",
 	"sideEffects": false,
